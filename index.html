@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maze Game</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+
+    body {
+        background: #111;
+        color: white;
+        font-family: Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+        padding: 20px;
+    }
+
+    h1 {
+        margin-bottom: 15px;
+    }
+
+    #gameContainer {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 15px;
+    }
+
+    canvas {
+        background: #fff;
+        border: 3px solid #444;
+        max-width: 95vw;
+        max-height: 80vh;
+    }
+
+    button {
+        padding: 10px 20px;
+        font-size: 16px;
+        cursor: pointer;
+        border: none;
+        background: #4CAF50;
+        color: white;
+        border-radius: 5px;
+    }
+
+    button:hover {
+        background: #45a049;
+    }
+
+    #message {
+        font-size: 24px;
+        color: gold;
+        min-height: 30px;
+    }
+</style>
+</head>
+<body>
+
+<h1>Maze Game</h1>
+
+<div id="gameContainer">
+    <button id="newMazeBtn">New Maze</button>
+    <div id="message"></div>
+    <canvas id="mazeCanvas"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById('mazeCanvas');
+const ctx = canvas.getContext('2d');
+
+const rows = 20;
+const cols = 20;
+const cellSize = 30;
+
+canvas.width = cols * cellSize;
+canvas.height = rows * cellSize;
+
+let maze = [];
+let player = { x: 0, y: 0 };
+let goal = { x: cols - 1, y: rows - 1 };
+
+class Cell {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.walls = {
+            top: true,
+            right: true,
+            bottom: true,
+            left: true
+        };
+        this.visited = false;
+    }
+}
+
+function createMaze() {
+    maze = [];
+
+    for (let y = 0; y < rows; y++) {
+        let row = [];
+        for (let x = 0; x < cols; x++) {
+            row.push(new Cell(x, y));
+        }
+        maze.push(row);
+    }
+
+    generateMaze();
+
+    player.x = 0;
+    player.y = 0;
+
+    document.getElementById("message").textContent = "";
+    draw();
+}
+
+function generateMaze() {
+    let stack = [];
+    let current = maze[0][0];
+    current.visited = true;
+
+    while (true) {
+        const neighbors = [];
+
+        const { x, y } = current;
+
+        if (y > 0 && !maze[y - 1][x].visited)
+            neighbors.push(["top", maze[y - 1][x]]);
+
+        if (x < cols - 1 && !maze[y][x + 1].visited)
+            neighbors.push(["right", maze[y][x + 1]]);
+
+        if (y < rows - 1 && !maze[y + 1][x].visited)
+            neighbors.push(["bottom", maze[y + 1][x]]);
+
+        if (x > 0 && !maze[y][x - 1].visited)
+            neighbors.push(["left", maze[y][x - 1]]);
+
+        if (neighbors.length > 0) {
+            const random = neighbors[Math.floor(Math.random() * neighbors.length)];
+            const direction = random[0];
+            const next = random[1];
+
+            stack.push(current);
+
+            if (direction === "top") {
+                current.walls.top = false;
+                next.walls.bottom = false;
+            }
+
+            if (direction === "right") {
+                current.walls.right = false;
+                next.walls.left = false;
+            }
+
+            if (direction === "bottom") {
+                current.walls.bottom = false;
+                next.walls.top = false;
+            }
+
+            if (direction === "left") {
+                current.walls.left = false;
+                next.walls.right = false;
+            }
+
+            next.visited = true;
+            current = next;
+        }
+        else if (stack.length > 0) {
+            current = stack.pop();
+        }
+        else {
+            break;
+        }
+    }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#000";
+
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+
+            const cell = maze[y][x];
+            const px = x * cellSize;
+            const py = y * cellSize;
+
+            ctx.beginPath();
+
+            if (cell.walls.top) {
+                ctx.moveTo(px, py);
+                ctx.lineTo(px + cellSize, py);
+            }
+
+            if (cell.walls.right) {
+                ctx.moveTo(px + cellSize, py);
+                ctx.lineTo(px + cellSize, py + cellSize);
+            }
+
+            if (cell.walls.bottom) {
+                ctx.moveTo(px, py + cellSize);
+                ctx.lineTo(px + cellSize, py + cellSize);
+            }
+
+            if (cell.walls.left) {
+                ctx.moveTo(px, py);
+                ctx.lineTo(px, py + cellSize);
+            }
+
+            ctx.stroke();
+        }
+    }
+
+    // Goal
+    ctx.fillStyle = "green";
+    ctx.fillRect(
+        goal.x * cellSize + 6,
+        goal.y * cellSize + 6,
+        cellSize - 12,
+        cellSize - 12
+    );
+
+    // Player
+    ctx.fillStyle = "red";
+    ctx.beginPath();
+    ctx.arc(
+        player.x * cellSize + cellSize / 2,
+        player.y * cellSize + cellSize / 2,
+        cellSize / 3,
+        0,
+        Math.PI * 2
+    );
+    ctx.fill();
+}
+
+function movePlayer(dx, dy) {
+    const cell = maze[player.y][player.x];
+
+    if (dx === -1 && !cell.walls.left) {
+        player.x--;
+    }
+
+    if (dx === 1 && !cell.walls.right) {
+        player.x++;
+    }
+
+    if (dy === -1 && !cell.walls.top) {
+        player.y--;
+    }
+
+    if (dy === 1 && !cell.walls.bottom) {
+        player.y++;
+    }
+
+    draw();
+
+    if (player.x === goal.x && player.y === goal.y) {
+        document.getElementById("message").textContent =
+            "🎉 You escaped the maze!";
+    }
+}
+
+document.addEventListener("keydown", e => {
+    switch (e.key) {
+        case "ArrowUp":
+            movePlayer(0, -1);
+            break;
+        case "ArrowDown":
+            movePlayer(0, 1);
+            break;
+        case "ArrowLeft":
+            movePlayer(-1, 0);
+            break;
+        case "ArrowRight":
+            movePlayer(1, 0);
+            break;
+    }
+});
+
+document.getElementById("newMazeBtn")
+    .addEventListener("click", createMaze);
+
+createMaze();
+</script>
+
+</body>
+</html>
